@@ -13,9 +13,29 @@ git clone https://github.com/wongjoey/apigee-x-eval.git
 cd apigee-x-eval
 ```
 
+### Running Locally (Outside Cloud Shell)
+
+If you prefer to run Terraform from your local workstation instead of Cloud Shell:
+
+1. **Prerequisites:** Install the [Terraform CLI](https://developer.hashicorp.com/terraform/install) and the [Google Cloud CLI (`gcloud`)](https://cloud.google.com/sdk/docs/install).
+2. **Clone and authenticate:**
+```bash
+git clone https://github.com/wongjoey/apigee-x-eval.git
+cd apigee-x-eval
+
+gcloud auth login
+gcloud auth application-default login
+```
+3. **Scope the ADC quota project (if targeting a different project):** If your local Application Default Credentials (`~/.config/gcloud/application_default_credentials.json`) already have `quota_project_id` set to a different GCP project, Terraform API calls can hit unexpected API enablement or quota errors against that other project. Export `GOOGLE_CLOUD_QUOTA_PROJECT` to scope quota billing to your target project for the current shell session without modifying your global ADC file:
+```bash
+export GOOGLE_CLOUD_QUOTA_PROJECT="REPLACE_WITH_YOUR_GCP_PROJECT"
+```
+
 ## Enable Google APIs
 ```bash
-gcloud services enable compute.googleapis.com \
+gcloud services enable \
+  --project="REPLACE_WITH_YOUR_GCP_PROJECT" \
+  compute.googleapis.com \
   apigee.googleapis.com \
   apihub.googleapis.com \
   cloudkms.googleapis.com \
