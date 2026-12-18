@@ -29,7 +29,8 @@ gcloud services enable compute.googleapis.com \
 Variables are defined in `variables.tf`. 
 
 - `project_id` (Required): Your GCP Project ID.
-- `region` (Optional): The GCP region for Apigee and network resources (default: `us-central1`).
+- `region` (Optional): The GCP region for Apigee, Subnets, and API Hub (default: `us-central1`).
+- `api_hub_instance_id` (Optional): The identifier for the API Hub instance (default: `eval-api-hub`).
 
 You can override the defaults using a `terraform.tfvars` file or inline `-var` flags.
 
@@ -53,10 +54,44 @@ This will take approx 45 minutes to complete.
 
 ## Troubleshooting
 
-### Terraform resource already exists
-If terraform returns that a resource already exists, you may need to import it into its state.
+### Checking API Hub provisioning operations (LROs)
+If Terraform times out while creating the API Hub instance, the Google Cloud Long Running Operation (LRO) under `/locations/<REGION>/operations` may still be running or may have finished in the background. Check its status with:
 ```bash
-terraform import -var="project_id=REPLACE_WITH_YOUR_GCP_PROJECT" \
-  google_apihub_api_hub_instance.apihub_instance \
-  REPLACE_WITH_YOUR_GCP_PROJECT/us-central1/eval-api-hub
+gcloud apihub operations list \
+  --project="REPLACE_WITH_YOUR_GCP_PROJECT" \
+  --location="YOUR_REGION"
 ```
+
+### Terraform resource already exists
+If Terraform reports that the API Hub instance already exists (for example, after an LRO finished following a timeout, or if API Hub was previously provisioned via the Cloud Console), look up the active instance and import it into Terraform state.
+
+1. Look up the existing API Hub instance to verify its `ACTIVE` state and retrieve its full resource name and instance ID (or auto-generated UUID):
+```bash
+# View full instance details (state, name, config)
+gcloud apihub api-hub-instances lookup \
+  --project="REPLACE_WITH_YOUR_GCP_PROJECT" \
+  --location="YOUR_REGION"
+
+# Print only the full resource name (for terraform import)
+gcloud apihub api-hub-instances lookup \
+  --project="REPLACE_WITH_YOUR_GCP_PROJECT" \
+  --location="YOUR_REGION" \
+  --format="value(apiHubInstance.name)"
+
+# Print only the trailing instance ID / UUID (for -var="api_hub_instance_id=...")
+gcloud apihub api-hub-instances lookup \
+  --project="REPLACE_WITH_YOUR_GCP_PROJECT" \
+  --location="YOUR_REGION" \
+  --format="value(apiHubInstance.name.basename())"
+```
+
+2. Import the instance into Terraform state (make sure to pass `-var="region=YOUR_REGION"` if using a non-default region):
+```bash
+terraform import \
+  -var="project_id=REPLACE_WITH_YOUR_GCP_PROJECT" \
+  -var="region=YOUR_REGION" \
+  google_apihub_api_hub_instance.apihub_instance \
+  projects/REPLACE_WITH_YOUR_GCP_PROJECT/locations/YOUR_REGION/apiHubInstances/eval-api-hub
+```
+
+> **Note:** If `gcloud apihub api-hub-instances lookup` returned an instance ID other than `eval-api-hub` (such as a GCP auto-generated UUID), replace `eval-api-hub` in the import command above with that UUID and pass `-var="api_hub_instance_id=<EXISTING_UUID>"` on `import`, `plan`, and `apply` (or set `api_hub_instance_id` in `terraform.tfvars`) so Terraform does not attempt to replace the instance.

@@ -187,11 +187,16 @@ resource "google_project_iam_member" "apihub_runtime_binding" {
 resource "google_apihub_api_hub_instance" "apihub_instance" {
   project             = var.project_id
   location            = var.region
+  api_hub_instance_id = var.api_hub_instance_id
 
   config {
-    # We disable Vertex AI semantic search here to keep the eval setup simple 
+    # We disable Vertex AI semantic search here to keep the eval setup simple
     # and avoid requiring additional AI APIs to be enabled in a blank project.
-    disable_search = true 
+    disable_search = true
+  }
+
+  timeouts {
+    create = "45m"
   }
 
   depends_on = [
